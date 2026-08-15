@@ -91,7 +91,13 @@
     const savedData = localStorage.getItem('nogiGoodsCounts');
     if (savedData) {
       try {
-        counts = JSON.parse(savedData);
+        const loadedCounts = JSON.parse(savedData);
+        // 過去のデータと今の種類数が違ってもエラーにならないように、1つずつ安全に上書きする
+        loadedCounts.forEach((count, idx) => {
+          if (idx < counts.length) {
+            counts[idx] = count;
+          }
+        });
       } catch (e) {
         console.error("保存データの読み込みに失敗しました");
       }
@@ -133,11 +139,7 @@
     // すべての個数を0にする処理
     function resetToZero() {
       if (confirm("すべての個数を「0」にリセットしますか？")) {
-        counts = counts.map(() => 0);
-        saveData(); // 0にした状態を保存
-        render();
-      }
-    }
+        counts = items.map(() => 0); // ここを counts ではなく items に変更
 
     function calc() {
       let goodsTotal = 0;
