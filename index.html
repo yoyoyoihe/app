@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>グッズ計算機</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #f4f5f7; margin: 0; padding: 12px; padding-bottom: 140px; }
+    
+    /* タイトルとヘッダー周り */
+    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    h2 { font-size: 1.1rem; margin: 0; color: #742581; }
+    
+    /* リセットボタンのデザイン */
+    .btn-group { display: flex; gap: 8px; margin-bottom: 12px; }
+    button.action-btn { flex: 1; padding: 10px; border: 1px solid #742581; background: #fff; color: #742581; border-radius: 6px; font-weight: bold; font-size: 0.9rem; cursor: pointer; }
+    button.action-btn:active { background: #f3e5f5; }
+
+    /* カードの基本設定と、グッズ・生写真の色分け */
+    .item-card { border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .goods-card { background: #e8f5e9; } /* グッズ：薄い緑 */
+    .photo-card { background: #e1f5fe; } /* 生写真：水色 */
+    
+    .item-info { flex-grow: 1; }
+    .item-name { font-weight: bold; font-size: 0.95rem; }
+    .item-price { font-size: 0.8rem; color: #555; }
+    
+    /* プラス・マイナスボタン */
+    .ctrl { display: flex; align-items: center; gap: 8px; }
+    button.btn { width: 34px; height: 34px; border: 1px solid #ccc; background: rgba(255,255,255,0.7); border-radius: 6px; font-size: 1.2rem; font-weight: bold; cursor: pointer; }
+    button.btn:active { background: #ddd; }
+    .qty { width: 24px; text-align: center; font-weight: bold; }
+    
+    /* フッター（合計表示部分） */
+    .footer { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 2px solid #742581; padding: 12px 16px 20px 16px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+    .summary-row { display: flex; justify-content: space-between; font-size: 1.1rem; font-weight: bold; }
+    .sub-summary { display: flex; justify-content: space-between; font-size: 0.9rem; color: #444; margin-top: 6px; }
+    .kuji-row { display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: bold; color: #e65100; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #ccc; }
+  </style>
+</head>
+<body>
+
+  <div class="header-top">
+    <h2>ライブグッズ計算</h2>
+  </div>
+
+  <!-- リセットボタン群 -->
+  <div class="btn-group">
+    <button class="action-btn" onclick="resetToZero()">すべて「0」にする</button>
+  </div>
+
+  <div id="goods-list"></div>
+
+  <div class="footer">
+    <div class="summary-row">
+      <span>総合計:</span>
+      <span id="total-price">0 円</span>
+    </div>
+    <div class="sub-summary">
+      <span>🟢 グッズ: <span id="goods-total">0 円</span></span>
+      <span>🔵 生写真: <span id="photo-total">0 円</span></span>
+    </div>
+    <div class="kuji-row">
+      <span id="kuji-count">くじ: 0 回分</span>
+      <span id="kuji-next">次のくじまで: 5,000 円</span>
+    </div>
+  </div>
+
+  <script>
+    const items = [
+      { name: "Tシャツ", price: 3500, defaultQty: 0, isPhoto: false },
+      { name: "個別チケットホルダー", price: 2300, defaultQty: 0, isPhoto: false },
+      { name: "個別うちわ", price: 1500, defaultQty: 0, isPhoto: false },
+      { name: "缶バッジA", price: 500, defaultQty: 0, isPhoto: false },
+      { name: "缶バッジB", price: 500, defaultQty: 0, isPhoto: false },
+      { name: "缶バッジC", price: 500, defaultQty: 0, isPhoto: false },
+      { name: "スティックライトストラップ", price: 1200, defaultQty: 0, isPhoto: false },
+      { name: "個別マフラータオル", price: 2500, defaultQty: 0, isPhoto: false },
+      { name: "個別キーホルダーD", price: 1250, defaultQty: 0, isPhoto: false },
+      { name: "結成15周年記念個別キーホルダー", price: 1250, defaultQty: 0, isPhoto: false },
+      { name: "生写真 浴衣", price: 1200, defaultQty: 0, isPhoto: true },
+      { name: "生写真 全国ツアー東京", price: 1200, defaultQty: 0, isPhoto: true },
+      { name: "生写真 コーデ", price: 1200, defaultQty: 0, isPhoto: true },
+      { name: "生写真 全国ツアーSpecial", price: 1200, defaultQty: 0, isPhoto: true },
+      { name: "生写真 結成15周年", price: 1200, defaultQty: 0, isPhoto: true },
+    ];
+
+    // 初期値の読み込み（保存データがあればそれを使い、なければ0にする）
+    let counts = items.map(item => item.defaultQty);
+    const savedData = localStorage.getItem('nogiGoodsCounts');
+    if (savedData) {
+      try {
+        counts = JSON.parse(savedData);
+      } catch (e) {
+        console.error("保存データの読み込みに失敗しました");
+      }
+    }
+
+    // データを保存する機能
+    function saveData() {
+      localStorage.setItem('nogiGoodsCounts', JSON.stringify(counts));
+    }
+
+    function render() {
+      const container = document.getElementById("goods-list");
+      container.innerHTML = "";
+      items.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = `item-card ${item.isPhoto ? 'photo-card' : 'goods-card'}`;
+        div.innerHTML = `
+          <div class="item-info">
+            <div class="item-name">${item.name}</div>
+            <div class="item-price">¥${item.price.toLocaleString()}</div>
+          </div>
+          <div class="ctrl">
+            <button class="btn" onclick="updateQty(${idx}, -1)">−</button>
+            <span class="qty">${counts[idx]}</span>
+            <button class="btn" onclick="updateQty(${idx}, 1)">＋</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+      calc();
+    }
+
+    function updateQty(index, change) {
+      counts[index] = Math.max(0, counts[index] + change);
+      saveData(); // 変更されたらすぐ保存
+      render();
+    }
+
+    // すべての個数を0にする処理
+    function resetToZero() {
+      if (confirm("すべての個数を「0」にリセットしますか？")) {
+        counts = counts.map(() => 0);
+        saveData(); // 0にした状態を保存
+        render();
+      }
+    }
+
+    function calc() {
+      let goodsTotal = 0;
+      let photoTotal = 0;
+
+      items.forEach((item, idx) => {
+        const subtotal = item.price * counts[idx];
+        if (item.isPhoto) {
+          photoTotal += subtotal;
+        } else {
+          goodsTotal += subtotal;
+        }
+      });
+
+      const grandTotal = goodsTotal + photoTotal;
+
+      const kuji = Math.floor(goodsTotal / 5000);
+      const remainder = 5000 - (goodsTotal % 5000);
+      const nextKuji = (remainder === 5000 && goodsTotal > 0) ? 0 : remainder;
+
+      document.getElementById("total-price").innerText = `¥${grandTotal.toLocaleString()}`;
+      document.getElementById("goods-total").innerText = `¥${goodsTotal.toLocaleString()}`;
+      document.getElementById("photo-total").innerText = `¥${photoTotal.toLocaleString()}`;
+      
+      document.getElementById("kuji-count").innerText = `くじ: ${kuji} 回分`;
+      
+      if (nextKuji === 0 && goodsTotal > 0) {
+        document.getElementById("kuji-next").innerText = "ちょうど達成！";
+      } else if (goodsTotal === 0) {
+        document.getElementById("kuji-next").innerText = "あと: ¥5,000 (グッズのみ)";
+      } else {
+        document.getElementById("kuji-next").innerText = `あと: ¥${nextKuji.toLocaleString()}`;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
