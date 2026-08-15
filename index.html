@@ -84,20 +84,22 @@
       { name: "生写真 コーデ", price: 1200, defaultQty: 0, isPhoto: true },
       { name: "生写真 全国ツアーSpecial", price: 1200, defaultQty: 0, isPhoto: true },
       { name: "生写真 結成15周年", price: 1200, defaultQty: 0, isPhoto: true },
+      { name: "テスト用追加グッズ", price: 1000, defaultQty: 0, isPhoto: false }
     ];
 
-    // 初期値の読み込み（保存データがあればそれを使い、なければ0にする）
+    // 初期値の読み込み（保存データと種類数が違ってもエラーにならない安全な処理）
     let counts = items.map(item => item.defaultQty);
     const savedData = localStorage.getItem('nogiGoodsCounts');
     if (savedData) {
       try {
         const loadedCounts = JSON.parse(savedData);
-        // 過去のデータと今の種類数が違ってもエラーにならないように、1つずつ安全に上書きする
-        loadedCounts.forEach((count, idx) => {
-          if (idx < counts.length) {
-            counts[idx] = count;
-          }
-        });
+        if (Array.isArray(loadedCounts)) {
+          loadedCounts.forEach((count, idx) => {
+            if (idx < counts.length) {
+              counts[idx] = count;
+            }
+          });
+        }
       } catch (e) {
         console.error("保存データの読み込みに失敗しました");
       }
@@ -132,14 +134,18 @@
 
     function updateQty(index, change) {
       counts[index] = Math.max(0, counts[index] + change);
-      saveData(); // 変更されたらすぐ保存
+      saveData();
       render();
     }
 
-    // すべての個数を0にする処理
+    // すべての個数を0にする処理（バグ修正版）
     function resetToZero() {
       if (confirm("すべての個数を「0」にリセットしますか？")) {
-        counts = items.map(() => 0); // ここを counts ではなく items に変更
+        counts = items.map(() => 0); 
+        saveData();
+        render();
+      }
+    }
 
     function calc() {
       let goodsTotal = 0;
